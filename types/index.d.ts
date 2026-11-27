@@ -23,8 +23,6 @@ declare module 'claude-code' {
       page: number
       isHidden: boolean
       shortcut: string
-      chord: string
-      isRecording: boolean
     }
   }
 }

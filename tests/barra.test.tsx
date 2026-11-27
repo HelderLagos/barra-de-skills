@@ -170,39 +170,6 @@ test('o atalho ;; digitado some do texto e abre ou fecha a barra; dá para troca
   expect((await type('aº', 'º')).text).toBe('aºº')
 })
 
-test('Ctrl+; abre e fecha; gravar troca a combinação', async ($, on) => {
-  const saved: Record<string, unknown> = {}
-  engine(on, saved, [])
-  on('session.root', () => ({ value: '/' }))
-  on('ui.toast', () => ({ value: undefined }))
-  on('prompt.edit', (_, e) => ({ text: e.text, cursor: e.cursor }))
-
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  const press = (key: string, mods: { ctrl?: true; shift?: true; meta?: true }) =>
-    ($.prompt as unknown as { edit: (e: unknown) => Promise<{ text: string }> }).edit({
-      origin: { kind: 'composer' }, key: { key, ...mods }, text: 'oi', cursor: 2, start: 2, end: 2, inputText: '',
-    })
-
-  await press(';', { ctrl: true })
-  expect(saved.isHidden).toBe(true)
-  await press(';', { ctrl: true })
-  expect(saved.isHidden).toBe(false)
-
-  // Combinação escrita no comando.
-  await $.command.run({ command: 'barra-skills', args: 'atalho Ctrl+Shift+K' } as never)
-  expect(saved.chord).toBe('ctrl+shift+k')
-  await press('K', { ctrl: true, shift: true })
-  expect(saved.isHidden).toBe(true)
-
-  // Gravar: a próxima combinação com Ctrl vira o atalho, sem abrir nem fechar a barra.
-  await $.command.run({ command: 'barra-skills', args: 'atalho gravar' } as never)
-  await press('j', { ctrl: true })
-  expect(saved.chord).toBe('ctrl+j')
-  expect(saved.isHidden).toBe(true)
-  await press('j', { ctrl: true })
-  expect(saved.isHidden).toBe(false)
-})
-
 test('minimizar vira um ícone pequeno, e o clique nele abre de novo', async ($, on) => {
   const saved: Record<string, unknown> = {}
   engine(on, saved, [])

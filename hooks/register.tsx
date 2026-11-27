@@ -14,10 +14,6 @@ const page = atom({ plugin: 'barra-de-skills', key: 'page' } as const, 0)
 const isHidden = atom({ plugin: 'barra-de-skills', key: 'isHidden' } as const, false)
 // O atalho digitado que abre e fecha a barra; vazio desliga.
 const shortcut = atom({ plugin: 'barra-de-skills', key: 'shortcut' } as const, ';;')
-// A combinação de teclas que abre e fecha a barra; vazio desliga.
-const chord = atom({ plugin: 'barra-de-skills', key: 'chord' } as const, 'ctrl+;')
-// Esperando a pessoa apertar a combinação nova (/barra-skills atalho gravar).
-const isRecording = atom({ plugin: 'barra-de-skills', key: 'isRecording' } as const, false)
 
 const MAX_FAVS = 24
 const WEEK = 7 * 24 * 60 * 60 * 1000
@@ -182,38 +178,6 @@ async function buildCatalog($: Engine, cwd: string) {
   }
 }
 
-// Combinação de teclas como texto: "ctrl+shift+k". A ordem é sempre ctrl, shift, meta.
-function chordOf(k: { key: string; ctrl?: true; shift?: true; meta?: true }): string {
-  const mods = [k.ctrl && 'ctrl', k.shift && 'shift', k.meta && 'meta'].filter(Boolean)
-  return [...mods, k.key.toLowerCase()].join('+')
-}
-
-// Lê o que a pessoa escreveu ("Ctrl+;", "cmd+k", "alt+s") e devolve no formato de chordOf.
-function normalizeChord(text: string): string | null {
-  const parts = text.toLowerCase().split('+')
-  const key = parts.pop()
-  if (!key || parts.length === 0) return null
-  const has = (names: string[]) => parts.some(p => names.includes(p))
-  if (!parts.every(p => ['ctrl', 'control', 'shift', 'meta', 'cmd', 'command', 'win', 'alt', 'option'].includes(p))) return null
-  return chordOf({ key, ctrl: has(['ctrl', 'control']) || undefined, shift: has(['shift']) || undefined, meta: has(['meta', 'cmd', 'command', 'win', 'alt', 'option']) || undefined } as never)
-}
-
-function prettyChord(c: string): string {
-  return c
-    .split('+')
-    .map(p => ({ ctrl: 'Ctrl', shift: 'Shift', meta: 'Cmd' })[p] ?? p.toUpperCase())
-    .join('+')
-}
-
-function describeShortcuts(c: string, text: string): string {
-  return [c && prettyChord(c), text].filter(Boolean).join(' ou ')
-}
-
-async function saveChord($: Engine, c: string) {
-  await update($, chord, () => c)
-  await $.store.set('chord', c)
-}
-
 async function saveText($: Engine, text: string) {
   await update($, shortcut, () => text)
   await $.store.set('shortcut', text)
@@ -266,12 +230,10 @@ export const register: Register = on => {
     if (typeof h === 'boolean') await update($, isHidden, () => h)
     const sc = await $.store.get('shortcut')
     if (typeof sc === 'string') await update($, shortcut, () => sc)
-    const ch = await $.store.get('chord')
-    if (typeof ch === 'string') await update($, chord, () => ch)
     await $.command.register({
       name: 'barra-skills',
-      description: 'Mostra ou esconde a barra de skills. "atalho" mostra ou troca os atalhos',
-      argumentHint: '[atalho gravar | atalho ctrl+k | atalho ;; | atalho nenhum]',
+      description: 'Abre ou minimiza a barra de skills. "atalho <texto>" troca o atalho digitado',
+      argumentHint: '[atalho <texto> | atalho nenhum]',
     })
     void buildCatalog($, e.cwd).catch(() => undefined)
 
@@ -283,24 +245,14 @@ export const register: Register = on => {
     if (m) {
       const wanted = (m[1] ?? '').trim()
       if (!wanted) {
-        const both = describeShortcuts(await read($, chord), await read($, shortcut))
-        return { text: both ? `Abre e fecha a barra: ${both}. Troque com /barra-skills atalho gravar (aperta a combinação), /barra-skills atalho ctrl+k, /barra-skills atalho ;; ou desligue com /barra-skills atalho nenhum.` : 'Os atalhos estão desligados. Ligue com /barra-skills atalho gravar.' }
-      }
-      if (/^gravar$/i.test(wanted)) {
-        await update($, isRecording, () => true)
-        return { text: 'Aperte agora, na caixa do chat, a combinação que vai abrir e fechar a barra: Ctrl ou Cmd junto com outra tecla (ex.: Ctrl+;). Se nada acontecer, o app não repassa essa combinação: escolha outra ou use um atalho digitado, como ;;.' }
+        const now = await read($, shortcut)
+        return { text: now ? `O atalho é ${now}: digite na caixa do chat para abrir ou minimizar a barra. Troque com /barra-skills atalho <texto>, ou desligue com /barra-skills atalho nenhum.` : 'O atalho está desligado. Ligue com /barra-skills atalho <texto>, por exemplo /barra-skills atalho ;;.' }
       }
       if (/^(nenhum|off|desligar)$/i.test(wanted)) {
-        await saveChord($, '')
         await saveText($, '')
-        return { text: 'Atalhos desligados. /barra-skills continua abrindo e fechando a barra.' }
+        return { text: 'Atalho desligado. /barra-skills e o ícone continuam abrindo e minimizando a barra.' }
       }
-      const parsed = normalizeChord(wanted)
-      if (parsed) {
-        await saveChord($, parsed)
-        return { text: `Pronto: ${prettyChord(parsed)} abre e fecha a barra. Se não funcionar no app, use /barra-skills atalho gravar para testar outra combinação.` }
-      }
-      if (wanted.length > 12 || /\s/.test(wanted)) return { text: 'Use um atalho curto e sem espaços, de até 12 caracteres (ex.: ;;), ou uma combinação como ctrl+k.' }
+      if (wanted.length > 12 || /\s/.test(wanted)) return { text: 'Use um atalho curto e sem espaços, de até 12 caracteres. Por exemplo: ;; ou ºº' }
       await saveText($, wanted)
       return { text: `Pronto: digite ${wanted} na caixa do chat para abrir ou fechar a barra.` }
     }
@@ -309,25 +261,9 @@ export const register: Register = on => {
     return { text: hidden ? 'Barra de skills minimizada. /barra-skills ou o ícone abrem de novo.' : 'Barra de skills aberta e lista atualizada.' }
   })
 
-  // Os atalhos: uma combinação de teclas (Ctrl+;) ou um texto digitado (;;).
-  // Os dois abrem ou fecham a barra sem Enter e não deixam nada no texto.
+  // O atalho digitado: ao terminar de escrever o atalho na caixa do chat, ele some
+  // do texto e a barra abre ou minimiza, sem precisar de Enter.
   on('prompt.edit', async ($, e, next) => {
-    const k = e.key
-    if (k && (k.ctrl || k.meta)) {
-      const pressed = chordOf(k)
-      if (await read($, isRecording)) {
-        await update($, isRecording, () => false)
-        await saveChord($, pressed)
-        $.ui.toast(`Atalho gravado: ${prettyChord(pressed)} abre e fecha a barra.`)
-        return { text: e.text, cursor: e.cursor }
-      }
-      if (pressed === (await read($, chord))) {
-        const hidden = await toggleBar($)
-        $.ui.toast(hidden ? `Barra de skills minimizada. ${prettyChord(pressed)} abre de novo.` : 'Barra de skills aberta.')
-        return { text: e.text, cursor: e.cursor }
-      }
-    }
-
     const sc = await read($, shortcut)
     if (!sc || !e.inputText) return next(e)
     const after = e.text.slice(0, e.start) + e.inputText + e.text.slice(e.end)
@@ -359,7 +295,7 @@ export const register: Register = on => {
     const q = typed.toLowerCase().trim()
     const c = await read($, cat)
     const width = e.props.bodyColumns
-    const sc = describeShortcuts(await read($, chord), await read($, shortcut))
+    const sc = await read($, shortcut)
 
     const byName = new Map(all.map(s => [s.name, s]))
     const usesOf = (s: Skill) => counts[s.name] ?? 0

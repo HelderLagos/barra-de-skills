@@ -34,13 +34,10 @@ Cada skill tem um ícone próprio, desenhado para este mod, na cor da categoria.
 | Clicar em » ou « nas pontas da fileira | Avança ou volta uma página quando há mais skills do que cabem. Na primeira e na última página, o botão da ponta fica apagado |
 | Clicar no **–** no canto direito | Minimiza: a barra vira um ícone pequeno. Clique no ícone para abrir de novo |
 | Digitar `;;` na caixa do chat | Abre ou minimiza a barra na hora, sem Enter. O `;;` some do texto |
-| **Ctrl+;** (ou a combinação gravada) | Faz o mesmo, onde a caixa do chat repassa a combinação (veja Atalhos) |
 | `/barra-skills` | Também abre ou minimiza a barra, e lê de novo as skills instaladas |
-| `/barra-skills atalho` | Mostra os atalhos atuais |
-| `/barra-skills atalho gravar` | Grava uma combinação nova: aperte Ctrl (ou Cmd) com outra tecla na caixa do chat |
-| `/barra-skills atalho ctrl+k` | Troca a combinação escrevendo o nome dela |
-| `/barra-skills atalho ºº` | Troca o atalho digitado (curto, sem espaços, até 12 caracteres) |
-| `/barra-skills atalho nenhum` | Desliga os dois atalhos |
+| `/barra-skills atalho` | Mostra o atalho atual |
+| `/barra-skills atalho ºº` | Troca o atalho (curto, sem espaços, até 12 caracteres) |
+| `/barra-skills atalho nenhum` | Desliga o atalho |
 
 ### Categorias
 
@@ -80,16 +77,13 @@ No app desktop, onde o `/plugin` não roda: clique no **+** ao lado da caixa de 
 
 <img src="docs/minimizar.png" alt="Contagem de skills e o botão de minimizar" height="54">
 
-O botão **–** no canto direito minimiza a barra num ícone pequeno. Clique nele, ou use um atalho, para abrir de novo.
+O botão **–** no canto direito minimiza a barra num ícone pequeno. Clique nele, ou digite o atalho, para abrir de novo.
 
-### Atalhos
+### Atalho
 
-São dois, e os dois abrem e minimizam a barra:
+O atalho é um texto curto que você digita na caixa do chat: `;;` de fábrica. Assim que você termina de digitar, ele some do texto e a barra abre ou minimiza, sem Enter. Para trocar, use `/barra-skills atalho <texto>`. O atalho fica guardado, vale para todas as sessões e aparece na caixinha flutuante do botão de minimizar.
 
-- **Combinação de teclas:** `Ctrl+;` de fábrica. Para trocar, use `/barra-skills atalho gravar` e aperte a combinação nova na caixa do chat, ou escreva o nome dela: `/barra-skills atalho ctrl+shift+k`.
-- **Atalho digitado:** `;;` de fábrica. Assim que você termina de digitar, ele some do texto e a barra abre ou minimiza.
-
-O mod só recebe as teclas que a caixa do chat repassa. No app desktop, o `Ctrl+;` não chega até o mod: lá, use o `;;`, ou teste outra combinação com `/barra-skills atalho gravar` (se nada acontecer, o app não repassa aquela combinação). Os atalhos ficam guardados e valem para todas as sessões, e aparecem na caixinha flutuante do botão de minimizar.
+Por que não uma combinação como Ctrl+;? O mod só recebe as teclas que a caixa do chat repassa como edição de texto, e no app desktop as combinações com Ctrl não chegam até ele.
 
 ## Onde ela aparece
 
