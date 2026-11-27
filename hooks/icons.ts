@@ -67,6 +67,7 @@ export const ICONS: Record<string, string> = {
   star: '<path d="M12 17.75l-6.17 3.24 1.18-6.87-5-4.86 6.9-1 3.09-6.26 3.09 6.26 6.9 1-5 4.86 1.18 6.87z"/>',
   flame: '<path d="M12 10.94c2.33-3.3.17-7.82-1-8.94 0 3.4-2.24 5.3-3.67 6.7C5.9 10.12 5 12 5 14.3 5 18 8.13 21 12 21s7-3 7-6.7c0-1.71-1.23-4.4-2.33-5.59-2.09 3.35-3.26 3.35-4.67 2.24"/>',
   chevrons: '<path d="M7 7l5 5-5 5M13 7l5 5-5 5"/>',
+  chevronsLeft: '<path d="M17 7l-5 5 5 5M11 7l-5 5 5 5"/>',
 }
 
 // Ícone próprio de cada skill, pela primeira palavra-chave que bater no nome.

@@ -25,7 +25,7 @@ Cada skill tem um ícone próprio, desenhado para este mod, na cor da categoria.
 | Passar o mouse numa categoria | Mostra o nome da categoria e quantas skills ela tem |
 | Clicar numa categoria | A fileira de baixo mostra só aquela categoria. Clique de novo, ou em **limpar**, para voltar |
 | Digitar na busca | A fileira de baixo mostra só as skills que batem com o texto |
-| Clicar em » no fim da fileira | Mostra a próxima página quando há mais skills do que cabem |
+| Clicar em » ou « nas pontas da fileira | Avança ou volta uma página quando há mais skills do que cabem. Na primeira e na última página, o botão da ponta fica apagado |
 | `/barra-skills` | Esconde ou mostra a barra e lê de novo as skills instaladas |
 
 ### Categorias

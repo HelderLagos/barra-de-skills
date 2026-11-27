@@ -284,7 +284,8 @@ export const register: Register = on => {
     const { Box, Text, Button, Input, Svg } = $.ui.resolve(e)
     const cap = Math.max(4, Math.floor((width - SLOT_COLS) / SLOT_COLS))
     const hasMore = row2.length > cap
-    const per = hasMore ? cap - 1 : cap
+    // Com mais skills do que cabem, « e » ocupam a primeira e a última casinha.
+    const per = hasMore ? cap - 2 : cap
     const pages = Math.max(1, Math.ceil(row2.length / per))
     const pg = Math.min(await read($, page), pages - 1)
     const shown2 = row2.slice(pg * per, pg * per + per)
@@ -425,6 +426,31 @@ export const register: Register = on => {
       )
     }
 
+    // « volta e » avança uma página; na ponta, o botão fica apagado e não faz nada.
+    const pager = (dir: -1 | 1, i: number) => {
+      const isBack = dir < 0
+      const isEdge = isBack ? pg === 0 : pg >= pages - 1
+      const color = isEdge ? '#3a3346' : '#B4B2A9'
+      const where = `Página ${pg + 1} de ${pages}.`
+      const hint = isEdge ? (isBack ? 'Você já está na primeira página.' : 'Você já está na última página.') : isBack ? 'Clique para voltar.' : 'Clique para ver mais.'
+      return (
+        <Box key={isBack ? 'voltar' : 'mais'} position="relative" marginRight={1}>
+          <Svg source={slotSvg(isBack ? 'chevronsLeft' : 'chevrons', color, '#141119')} alt={isBack ? 'voltar' : 'mais'} width={SLOT_PX} height={SLOT_PX} />
+          {!isEdge && (
+            <Box position="absolute" top={0} left={0} display="none" hover={{ display: 'flex' }}>
+              <Svg source={slotSvg(isBack ? 'chevronsLeft' : 'chevrons', color, '#2a2733', { isLit: true })} alt={isBack ? 'voltar' : 'mais'} width={SLOT_PX} height={SLOT_PX} />
+            </Box>
+          )}
+          <Box position="absolute" top={0} left={0}>
+            <Button key={isBack ? 'pagina-anterior' : 'pagina-seguinte'} plain onPress={() => update($, page, () => Math.max(0, Math.min(pages - 1, pg + dir)))}>
+              {'    '}
+            </Button>
+          </Box>
+          {card('#B4B2A9', i, true, 4, <Text dimColor>{`${where} ${hint}`}</Text>)}
+        </Box>
+      )
+    }
+
     const catKeys = Object.keys(CATS).filter(k => k !== 'outros' || all.some(s => s.cat === 'outros'))
 
     return (
@@ -457,18 +483,9 @@ export const register: Register = on => {
         </Box>
         <Box flexDirection="row" alignItems="center">
           {rowLabel('l-row2', label2.icon, label2.color, label2.title, label2.hint)}
-          {shown2.map((s, i) => skillSlot(s, 1, i))}
-          {hasMore && (
-            <Box key="mais" position="relative">
-              <Svg source={slotSvg('chevrons', '#B4B2A9', '#141119')} alt="mais" width={SLOT_PX} height={SLOT_PX} />
-              <Box position="absolute" top={0} left={0}>
-                <Button key="pagina" plain onPress={() => update($, page, p => (p + 1) % pages)}>
-                  {'    '}
-                </Button>
-              </Box>
-              {card('#B4B2A9', per, true, 4, <Text dimColor>{`Página ${pg + 1} de ${pages}. Clique para ver mais.`}</Text>)}
-            </Box>
-          )}
+          {hasMore && pager(-1, 0)}
+          {shown2.map((s, i) => skillSlot(s, 1, hasMore ? i + 1 : i))}
+          {hasMore && pager(1, per + 1)}
         </Box>
       </Box>
     )

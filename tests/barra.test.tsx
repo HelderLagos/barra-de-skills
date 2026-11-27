@@ -24,8 +24,8 @@ const BAND = {
 
 type On = Parameters<TestBody>[1]
 
-function engine(on: On, saved: Record<string, unknown>, filled: string[]) {
-  on('store.get', (_, e) => ({ value: e.key === 'catalog' ? SKILLS : saved[e.key] }))
+function engine(on: On, saved: Record<string, unknown>, filled: string[], list: unknown[] = SKILLS) {
+  on('store.get', (_, e) => ({ value: e.key === 'catalog' ? list : saved[e.key] }))
   on('store.set', (_, e) => {
     saved[e.key] = e.value
     return { value: undefined }
@@ -99,4 +99,36 @@ test('desenha em todas as telas', async ($, on) => {
     expect(await ui.find({ type: 'Button' })).toBeDefined()
     await ui.unmount()
   }
+})
+
+test('« volta e » avança as páginas, sem dar a volta', async ($, on) => {
+  const many = Array.from({ length: 40 }, (_, i) => ({
+    name: `skill-${String(i).padStart(2, '0')}`,
+    desc: 'Teste',
+    cat: 'outros',
+    icon: 'dot',
+    isNew: false,
+  }))
+  engine(on, {}, [], many)
+
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const first = async () => (await ui.findAll({ type: 'Button' })).find(b => b.key?.startsWith('use1-'))?.key
+
+  expect(await first()).toBe('use1-skill-00')
+  await ui.press({ key: 'pagina-anterior' })
+  expect(await first()).toBe('use1-skill-00')
+
+  await ui.press({ key: 'pagina-seguinte' })
+  const second = await first()
+  expect(second).not.toBe('use1-skill-00')
+
+  await ui.press({ key: 'pagina-anterior' })
+  expect(await first()).toBe('use1-skill-00')
+
+  for (let i = 0; i < 5; i++) await ui.press({ key: 'pagina-seguinte' })
+  const last = await first()
+  await ui.press({ key: 'pagina-seguinte' })
+  expect(await first()).toBe(last)
+  await ui.unmount()
 })
