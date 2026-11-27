@@ -26,7 +26,14 @@ Cada skill tem um ícone próprio, desenhado para este mod, na cor da categoria.
 | Clicar numa categoria | A fileira de baixo mostra só aquela categoria. Clique de novo, ou em **limpar**, para voltar |
 | Digitar na busca | A fileira de baixo mostra só as skills que batem com o texto |
 | Clicar em » ou « nas pontas da fileira | Avança ou volta uma página quando há mais skills do que cabem. Na primeira e na última página, o botão da ponta fica apagado |
-| `/barra-skills` | Esconde ou mostra a barra e lê de novo as skills instaladas |
+| Clicar no **–** no canto direito | Minimiza: a barra vira um ícone pequeno. Clique no ícone para abrir de novo |
+| **Ctrl+;** ou digitar `;;` | Abre ou minimiza a barra na hora, sem Enter. O `;;` some do texto |
+| `/barra-skills` | Também abre ou minimiza a barra, e lê de novo as skills instaladas |
+| `/barra-skills atalho` | Mostra os atalhos atuais |
+| `/barra-skills atalho gravar` | Grava uma combinação nova: aperte Ctrl (ou Cmd) com outra tecla na caixa do chat |
+| `/barra-skills atalho ctrl+k` | Troca a combinação escrevendo o nome dela |
+| `/barra-skills atalho ºº` | Troca o atalho digitado (curto, sem espaços, até 12 caracteres) |
+| `/barra-skills atalho nenhum` | Desliga os dois atalhos |
 
 ### Categorias
 
@@ -61,6 +68,15 @@ claude plugin install barra-de-skills --marketplace HelderLagos/barra-de-skills
 ```
 
 No app desktop, onde o `/plugin` não roda: clique no **+** ao lado da caixa de escrever, depois em **Plugins**, **Add marketplace** com `HelderLagos/barra-de-skills` e, por fim, **Add plugin**.
+
+### Atalhos
+
+São dois, e os dois abrem e minimizam a barra:
+
+- **Combinação de teclas:** `Ctrl+;` de fábrica. Para trocar, use `/barra-skills atalho gravar` e aperte a combinação nova na caixa do chat, ou escreva o nome dela: `/barra-skills atalho ctrl+shift+k`.
+- **Atalho digitado:** `;;` de fábrica. Assim que você termina de digitar, ele some do texto e a barra abre ou minimiza.
+
+O mod só recebe as teclas que a caixa do chat repassa. Se uma combinação não fizer nada, é porque o app ou o sistema já usa essa combinação: grave outra ou use o atalho digitado. Os atalhos ficam guardados e valem para todas as sessões, e aparecem na caixinha flutuante do botão de minimizar.
 
 ## Onde ela aparece
 

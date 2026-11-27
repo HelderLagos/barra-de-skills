@@ -12,6 +12,12 @@ const query = atom({ plugin: 'barra-de-skills', key: 'query' } as const, '')
 const cat = atom({ plugin: 'barra-de-skills', key: 'cat' } as const, null)
 const page = atom({ plugin: 'barra-de-skills', key: 'page' } as const, 0)
 const isHidden = atom({ plugin: 'barra-de-skills', key: 'isHidden' } as const, false)
+// O atalho digitado que abre e fecha a barra; vazio desliga.
+const shortcut = atom({ plugin: 'barra-de-skills', key: 'shortcut' } as const, ';;')
+// A combinação de teclas que abre e fecha a barra; vazio desliga.
+const chord = atom({ plugin: 'barra-de-skills', key: 'chord' } as const, 'ctrl+;')
+// Esperando a pessoa apertar a combinação nova (/barra-skills atalho gravar).
+const isRecording = atom({ plugin: 'barra-de-skills', key: 'isRecording' } as const, false)
 
 const MAX_FAVS = 24
 const WEEK = 7 * 24 * 60 * 60 * 1000
@@ -176,6 +182,51 @@ async function buildCatalog($: Engine, cwd: string) {
   }
 }
 
+// Combinação de teclas como texto: "ctrl+shift+k". A ordem é sempre ctrl, shift, meta.
+function chordOf(k: { key: string; ctrl?: true; shift?: true; meta?: true }): string {
+  const mods = [k.ctrl && 'ctrl', k.shift && 'shift', k.meta && 'meta'].filter(Boolean)
+  return [...mods, k.key.toLowerCase()].join('+')
+}
+
+// Lê o que a pessoa escreveu ("Ctrl+;", "cmd+k", "alt+s") e devolve no formato de chordOf.
+function normalizeChord(text: string): string | null {
+  const parts = text.toLowerCase().split('+')
+  const key = parts.pop()
+  if (!key || parts.length === 0) return null
+  const has = (names: string[]) => parts.some(p => names.includes(p))
+  if (!parts.every(p => ['ctrl', 'control', 'shift', 'meta', 'cmd', 'command', 'win', 'alt', 'option'].includes(p))) return null
+  return chordOf({ key, ctrl: has(['ctrl', 'control']) || undefined, shift: has(['shift']) || undefined, meta: has(['meta', 'cmd', 'command', 'win', 'alt', 'option']) || undefined } as never)
+}
+
+function prettyChord(c: string): string {
+  return c
+    .split('+')
+    .map(p => ({ ctrl: 'Ctrl', shift: 'Shift', meta: 'Cmd' })[p] ?? p.toUpperCase())
+    .join('+')
+}
+
+function describeShortcuts(c: string, text: string): string {
+  return [c && prettyChord(c), text].filter(Boolean).join(' ou ')
+}
+
+async function saveChord($: Engine, c: string) {
+  await update($, chord, () => c)
+  await $.store.set('chord', c)
+}
+
+async function saveText($: Engine, text: string) {
+  await update($, shortcut, () => text)
+  await $.store.set('shortcut', text)
+}
+
+// Abre ou fecha a barra, guarda a escolha e, ao abrir, lê de novo as skills. Devolve se ficou escondida.
+async function toggleBar($: Engine): Promise<boolean> {
+  const hidden = await update($, isHidden, h => !h)
+  await $.store.set('isHidden', hidden)
+  if (!hidden) void buildCatalog($, await $.session.root()).catch(() => undefined)
+  return hidden
+}
+
 async function useSkill($: Engine, name: string) {
   const box = await $.prompt.read()
   const text = `/${name} `
@@ -213,19 +264,79 @@ export const register: Register = on => {
     if (u && typeof u === 'object') await update($, uses, () => u as Record<string, number>)
     const h = await $.store.get('isHidden')
     if (typeof h === 'boolean') await update($, isHidden, () => h)
-    await $.command.register({ name: 'barra-skills', description: 'Mostra ou esconde a barra de skills e atualiza a lista' })
+    const sc = await $.store.get('shortcut')
+    if (typeof sc === 'string') await update($, shortcut, () => sc)
+    const ch = await $.store.get('chord')
+    if (typeof ch === 'string') await update($, chord, () => ch)
+    await $.command.register({
+      name: 'barra-skills',
+      description: 'Mostra ou esconde a barra de skills. "atalho" mostra ou troca os atalhos',
+      argumentHint: '[atalho gravar | atalho ctrl+k | atalho ;; | atalho nenhum]',
+    })
     void buildCatalog($, e.cwd).catch(() => undefined)
 
     return result
   })
 
-  on('command.run', { command: 'barra-skills' }, async $ => {
-    const hidden = !(await read($, isHidden))
-    await update($, isHidden, () => hidden)
-    await $.store.set('isHidden', hidden)
-    if (!hidden) void buildCatalog($, await $.session.root()).catch(() => undefined)
+  on('command.run', { command: 'barra-skills' }, async ($, e) => {
+    const m = /^atalho(?:\s+(.*))?$/i.exec(e.args.trim())
+    if (m) {
+      const wanted = (m[1] ?? '').trim()
+      if (!wanted) {
+        const both = describeShortcuts(await read($, chord), await read($, shortcut))
+        return { text: both ? `Abre e fecha a barra: ${both}. Troque com /barra-skills atalho gravar (aperta a combinação), /barra-skills atalho ctrl+k, /barra-skills atalho ;; ou desligue com /barra-skills atalho nenhum.` : 'Os atalhos estão desligados. Ligue com /barra-skills atalho gravar.' }
+      }
+      if (/^gravar$/i.test(wanted)) {
+        await update($, isRecording, () => true)
+        return { text: 'Aperte agora, na caixa do chat, a combinação que vai abrir e fechar a barra: Ctrl ou Cmd junto com outra tecla (ex.: Ctrl+;). Se nada acontecer, o app não repassa essa combinação: escolha outra ou use um atalho digitado, como ;;.' }
+      }
+      if (/^(nenhum|off|desligar)$/i.test(wanted)) {
+        await saveChord($, '')
+        await saveText($, '')
+        return { text: 'Atalhos desligados. /barra-skills continua abrindo e fechando a barra.' }
+      }
+      const parsed = normalizeChord(wanted)
+      if (parsed) {
+        await saveChord($, parsed)
+        return { text: `Pronto: ${prettyChord(parsed)} abre e fecha a barra. Se não funcionar no app, use /barra-skills atalho gravar para testar outra combinação.` }
+      }
+      if (wanted.length > 12 || /\s/.test(wanted)) return { text: 'Use um atalho curto e sem espaços, de até 12 caracteres (ex.: ;;), ou uma combinação como ctrl+k.' }
+      await saveText($, wanted)
+      return { text: `Pronto: digite ${wanted} na caixa do chat para abrir ou fechar a barra.` }
+    }
 
-    return { text: hidden ? 'Barra de skills escondida. /barra-skills mostra de novo.' : 'Barra de skills aberta e lista atualizada.' }
+    const hidden = await toggleBar($)
+    return { text: hidden ? 'Barra de skills minimizada. /barra-skills ou o ícone abrem de novo.' : 'Barra de skills aberta e lista atualizada.' }
+  })
+
+  // Os atalhos: uma combinação de teclas (Ctrl+;) ou um texto digitado (;;).
+  // Os dois abrem ou fecham a barra sem Enter e não deixam nada no texto.
+  on('prompt.edit', async ($, e, next) => {
+    const k = e.key
+    if (k && (k.ctrl || k.meta)) {
+      const pressed = chordOf(k)
+      if (await read($, isRecording)) {
+        await update($, isRecording, () => false)
+        await saveChord($, pressed)
+        $.ui.toast(`Atalho gravado: ${prettyChord(pressed)} abre e fecha a barra.`)
+        return { text: e.text, cursor: e.cursor }
+      }
+      if (pressed === (await read($, chord))) {
+        const hidden = await toggleBar($)
+        $.ui.toast(hidden ? `Barra de skills minimizada. ${prettyChord(pressed)} abre de novo.` : 'Barra de skills aberta.')
+        return { text: e.text, cursor: e.cursor }
+      }
+    }
+
+    const sc = await read($, shortcut)
+    if (!sc || !e.inputText) return next(e)
+    const after = e.text.slice(0, e.start) + e.inputText + e.text.slice(e.end)
+    const at = e.start + e.inputText.length
+    if (at < sc.length || after.slice(at - sc.length, at) !== sc) return next(e)
+
+    const hidden = await toggleBar($)
+    $.ui.toast(hidden ? `Barra de skills minimizada. Digite ${sc} para abrir.` : 'Barra de skills aberta.')
+    return { text: after.slice(0, at - sc.length) + after.slice(at), cursor: at - sc.length }
   })
 
   // Conta cada vez que uma skill roda, pelo / ou pelo Claude.
@@ -238,7 +349,8 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.props.hasSurvey || (await read($, isHidden))) return next(e)
+    if (e.props.hasSurvey) return next(e)
+    const isMini = await read($, isHidden)
 
     const all = await read($, catalog)
     const favNames = await read($, favs)
@@ -247,6 +359,7 @@ export const register: Register = on => {
     const q = typed.toLowerCase().trim()
     const c = await read($, cat)
     const width = e.props.bodyColumns
+    const sc = describeShortcuts(await read($, chord), await read($, shortcut))
 
     const byName = new Map(all.map(s => [s.name, s]))
     const usesOf = (s: Skill) => counts[s.name] ?? 0
@@ -267,6 +380,7 @@ export const register: Register = on => {
     }
 
     if (e.surface === 'terminal') {
+      if (isMini) return next(e)
       // O terminal não desenha SVG: favoritas e a segunda fileira viram botões de texto.
       const { Box, Text, Button } = $.ui.resolve(e)
       const quick = (favList.length > 0 ? favList : row2).slice(0, 12)
@@ -282,6 +396,46 @@ export const register: Register = on => {
     }
 
     const { Box, Text, Button, Input, Svg } = $.ui.resolve(e)
+
+    // Um botão por cima de um ícone pequeno, com a caixinha flutuante ao passar o mouse.
+    const iconButton = (id: string, icon: string, color: string, size: number, onPress: () => unknown, title: string, hint: string, cardLeft: number, cardTop: number) => (
+      <Box key={`ib-${id}`} position="relative">
+        <Svg source={slotSvg(icon, color, '#141119', { size })} alt={title} width={size} height={size} />
+        <Box position="absolute" top={0} left={0} display="none" hover={{ display: 'flex' }}>
+          <Svg source={slotSvg(icon, color, '#141119', { size, isLit: true })} alt={title} width={size} height={size} />
+        </Box>
+        <Box position="absolute" top={0} left={0}>
+          <Button key={id} plain onPress={onPress}>
+            {'   '}
+          </Button>
+        </Box>
+        <Box
+          position="absolute"
+          display="none"
+          hover={{ display: 'flex' }}
+          top={cardTop}
+          left={cardLeft}
+          width={34}
+          flexDirection="column"
+          borderStyle="round"
+          borderColor={color}
+          backgroundColor={CARD_BG}
+          paddingX={1}
+        >
+          <Text color={color} bold>{title}</Text>
+          <Text dimColor maxLines={2}>{hint}</Text>
+        </Box>
+      </Box>
+    )
+
+    // Minimizada: só um ícone pequeno; o clique abre a barra de novo.
+    if (isMini) {
+      return (
+        <Box flexDirection="row">
+          {iconButton('abrir', 'hotbar', GOLD, TAB_PX, () => toggleBar($), 'Barra de skills', sc ? `Clique para abrir. Atalho: ${sc}.` : 'Clique para abrir.', 4, -1)}
+        </Box>
+      )
+    }
     const cap = Math.max(4, Math.floor((width - SLOT_COLS) / SLOT_COLS))
     const hasMore = row2.length > cap
     // Com mais skills do que cabem, « e » ocupam a primeira e a última casinha.
@@ -472,7 +626,8 @@ export const register: Register = on => {
             </Button>
           )}
           <Box flexGrow={1} />
-          <Text dimColor>{all.length === 0 ? 'lendo as skills…' : `${all.length} skills`}</Text>
+          <Text dimColor>{all.length === 0 ? 'lendo as skills…' : `${all.length} skills `}</Text>
+          {iconButton('minimizar', 'minus', '#B4B2A9', 22, () => toggleBar($), 'Minimizar', sc ? `A barra vira um ícone pequeno. Atalho: ${sc}.` : 'A barra vira um ícone pequeno.', -30, 2)}
         </Box>
         <Box flexDirection="row" alignItems="center">
           {rowLabel('l-fav', 'star', GOLD, 'Favoritas', 'Suas skills fixas. Use ★ Favoritar na caixinha de uma skill, e ◀ ▶ para mudar a ordem.')}
