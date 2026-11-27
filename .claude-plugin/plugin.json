@@ -1,0 +1,10 @@
+{
+  "name": "barra-de-skills",
+  "version": "0.1.0",
+  "description": "Barra de skills em estilo RPG acima da caixa do chat: favoritas, mais usadas, busca, categorias e descrição no hover",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Helder Lagos"
+  },
+  "license": "MIT"
+}

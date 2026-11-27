@@ -1,0 +1,13 @@
+{
+  "name": "barra-de-skills",
+  "description": "Barra de skills em estilo RPG para o Claude Code",
+  "owner": {
+    "name": "Helder Lagos"
+  },
+  "plugins": [
+    {
+      "name": "barra-de-skills",
+      "source": "./"
+    }
+  ]
+}
